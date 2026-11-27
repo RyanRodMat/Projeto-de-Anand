@@ -1,4 +1,25 @@
-/*Código principal, dependendo da IDE ele vai ficar como se tivesse errado (linhas vermelhas), mas não é um problema,
-pois nós vamos usar outra IDE na hora de fazer o upload do código pro esp32.*/
 
-//IMPORTANTÍSSIMO: precisamos ter ciência do que estamos fazendo, pois vamos explicar o código e nossas decisões na apresentação.
+#ifndef NAIEMILI_JOGO_H
+#define NAIEMILI_JOGO_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct {
+    const char *caminho_foto;
+    const char *nome;
+    const char *pergunta;
+    bool resposta_correta;
+} NaiemiliOpcao;
+
+typedef struct {
+    const NaiemiliOpcao *opcoes;
+    size_t quantidade_opcoes;
+} NaiemiliQuestao;
+
+void naiemili_jogo_iniciar(
+    const NaiemiliQuestao *questoes,
+    size_t quantidade_questoes
+);
+
+#endif
