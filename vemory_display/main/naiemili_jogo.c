@@ -9,20 +9,28 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 
-#define BOTAO_PROXIMO GPIO_NUM_25
-#define BOTAO_SELECIONAR GPIO_NUM_26
+/* ---------------- CONFIGURACAO ---------------- */
+
+#define BOTAO_PROXIMO     GPIO_NUM_25
+#define BOTAO_SELECIONAR  GPIO_NUM_26
 
 #define TEMPO_DEBOUNCE_MS 200
 #define TEMPO_FEEDBACK_MS 1200
 
 static const char *TAG = "NAIEMILI_JOGO";
 
-/* Configura os dois botoes */
+/* ---------------- BOTOES ---------------- */
+
+/*
+ * Configura os botoes com resistor pull-up interno.
+ * Os botoes devem ligar o GPIO ao GND quando pressionados.
+ */
 static esp_err_t configurar_botoes(void)
 {
     gpio_config_t config = {
         .pin_bit_mask = (1ULL << BOTAO_PROXIMO) |
                         (1ULL << BOTAO_SELECIONAR),
+
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
@@ -32,18 +40,62 @@ static esp_err_t configurar_botoes(void)
     return gpio_config(&config);
 }
 
-/* Espera os botoes serem soltos */
+/*
+ * Espera o usuario soltar os botoes.
+ */
 static void aguardar_soltar_botoes(void)
 {
     while (gpio_get_level(BOTAO_PROXIMO) == 0 ||
            gpio_get_level(BOTAO_SELECIONAR) == 0) {
+
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
-/* Mostra a opcao selecionada */
-static void mostrar_opcao(const NaiemiliQuestao *questao,
-                          size_t indice)
+/*
+ * Aguarda uma nova pressionada.
+ *
+ * Retorna:
+ * 1 = proximo
+ * 2 = selecionar
+ */
+static int aguardar_botao(void)
+{
+    while (1) {
+
+        if (gpio_get_level(BOTAO_PROXIMO) == 0) {
+
+            vTaskDelay(pdMS_TO_TICKS(TEMPO_DEBOUNCE_MS));
+
+            if (gpio_get_level(BOTAO_PROXIMO) == 0) {
+                aguardar_soltar_botoes();
+                return 1;
+            }
+        }
+
+        if (gpio_get_level(BOTAO_SELECIONAR) == 0) {
+
+            vTaskDelay(pdMS_TO_TICKS(TEMPO_DEBOUNCE_MS));
+
+            if (gpio_get_level(BOTAO_SELECIONAR) == 0) {
+                aguardar_soltar_botoes();
+                return 2;
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+/* ---------------- EXIBICAO ---------------- */
+
+/*
+ * Mostra a foto, o nome e a pergunta da opcao atual.
+ */
+static void mostrar_opcao(
+    const NaiemiliQuestao *questao,
+    size_t indice
+)
 {
     const NaiemiliOpcao *opcao = &questao->opcoes[indice];
 
@@ -54,111 +106,124 @@ static void mostrar_opcao(const NaiemiliQuestao *questao,
     );
 }
 
-/* Funcao principal do jogo */
+/* ---------------- LOGICA DO JOGO ---------------- */
+
 void naiemili_jogo_iniciar(
     const NaiemiliQuestao *questoes,
     size_t quantidade_questoes
 )
 {
+    /* Verifica se existem questoes cadastradas */
     if (questoes == NULL || quantidade_questoes == 0) {
+
         ESP_LOGE(TAG, "Nenhuma questao cadastrada.");
         return;
     }
 
-    if (configurar_botoes() != ESP_OK) {
-        ESP_LOGE(TAG, "Erro ao configurar os botoes.");
+    /* Verifica se os botoes foram configurados */
+    esp_err_t erro = configurar_botoes();
+
+    if (erro != ESP_OK) {
+
+        ESP_LOGE(TAG, "Erro ao configurar os botoes: %s",
+                 esp_err_to_name(erro));
+
         return;
     }
 
     size_t pontuacao = 0;
 
-    /* Tela inicial */
+    /* Mostra a tela inicial */
     tela_boas_vindas();
 
-    /* Espera o primeiro botao ser pressionado */
-    while (gpio_get_level(BOTAO_PROXIMO) == 1 &&
-           gpio_get_level(BOTAO_SELECIONAR) == 1) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
+    ESP_LOGI(TAG, "Jogo iniciado.");
 
-    vTaskDelay(pdMS_TO_TICKS(TEMPO_DEBOUNCE_MS));
-    aguardar_soltar_botoes();
+    /* Espera o usuario apertar um botao */
+    aguardar_botao();
 
-    /* Percorre as questoes */
-    size_t indice_questao = 0;
+    /* Percorre todas as questoes */
+    for (size_t i = 0; i < quantidade_questoes; i++) {
 
-    while (indice_questao < quantidade_questoes) {
+        const NaiemiliQuestao *questao = &questoes[i];
 
-        const NaiemiliQuestao *questao =
-            &questoes[indice_questao];
-
+        /* Verifica se a questao possui opcoes */
         if (questao->opcoes == NULL ||
             questao->quantidade_opcoes == 0) {
-            indice_questao++;
+
+            ESP_LOGW(TAG, "Questao %u sem opcoes.",
+                     (unsigned int)i);
+
             continue;
         }
 
         size_t opcao_atual = 0;
 
+        bool acertou = false;
+
+        /* Mostra a primeira opcao */
         mostrar_opcao(questao, opcao_atual);
 
-        bool resposta_confirmada = false;
+        /*
+         * Continua ate o usuario encontrar
+         * a resposta correta.
+         */
+        while (!acertou) {
 
-        while (!resposta_confirmada) {
+            int botao = aguardar_botao();
 
-            /* Botao proximo */
-            if (gpio_get_level(BOTAO_PROXIMO) == 0) {
+            /* BOTAO 1: PASSAR PARA A PROXIMA FOTO */
+            if (botao == 1) {
 
-                vTaskDelay(pdMS_TO_TICKS(TEMPO_DEBOUNCE_MS));
+                opcao_atual++;
 
-                if (gpio_get_level(BOTAO_PROXIMO) == 0) {
+                /* Volta para a primeira opcao */
+                if (opcao_atual >= questao->quantidade_opcoes) {
+                    opcao_atual = 0;
+                }
 
-                    opcao_atual++;
+                mostrar_opcao(questao, opcao_atual);
 
-                    if (opcao_atual >= questao->quantidade_opcoes) {
-                        opcao_atual = 0;
-                    }
+                ESP_LOGI(TAG, "Opcao selecionada: %u",
+                         (unsigned int)opcao_atual);
+            }
 
+            /* BOTAO 2: CONFIRMAR RESPOSTA */
+            else if (botao == 2) {
+
+                acertou =
+                    questao->opcoes[opcao_atual].resposta_correta;
+
+                /* Mostra o resultado */
+                tela_confirmacao(acertou);
+
+                vTaskDelay(
+                    pdMS_TO_TICKS(TEMPO_FEEDBACK_MS)
+                );
+
+                if (acertou) {
+
+                    pontuacao++;
+
+                    ESP_LOGI(TAG, "Resposta correta!");
+
+                } else {
+
+                    ESP_LOGI(TAG, "Resposta incorreta. Tente novamente.");
+
+                    /* Volta a mostrar a opcao atual */
                     mostrar_opcao(questao, opcao_atual);
-                    aguardar_soltar_botoes();
                 }
             }
-
-            /* Botao selecionar */
-            else if (gpio_get_level(BOTAO_SELECIONAR) == 0) {
-
-                vTaskDelay(pdMS_TO_TICKS(TEMPO_DEBOUNCE_MS));
-
-                if (gpio_get_level(BOTAO_SELECIONAR) == 0) {
-
-                    bool acertou =
-                        questao->opcoes[opcao_atual].resposta_correta;
-
-                    tela_confirmacao(acertou);
-
-                    vTaskDelay(pdMS_TO_TICKS(TEMPO_FEEDBACK_MS));
-
-                    if (acertou) {
-                        pontuacao++;
-                        resposta_confirmada = true;
-                    } else {
-                        /* Permite tentar novamente */
-                        mostrar_opcao(questao, opcao_atual);
-                    }
-
-                    aguardar_soltar_botoes();
-                }
-            }
-
-            vTaskDelay(pdMS_TO_TICKS(20));
         }
 
-        if (resposta_confirmada) {
-            indice_questao++;
-        }
+        ESP_LOGI(TAG, "Questao %u finalizada.",
+                 (unsigned int)(i + 1));
     }
 
-    ESP_LOGI(TAG, "Jogo finalizado. Pontuacao: %u",
-             (unsigned int)pontuacao);
-}
+    /* Finalizacao */
+    ESP_LOGI(TAG, "Todas as questoes foram respondidas.");
 
+    ESP_LOGI(TAG, "Pontuacao final: %u de %u",
+             (unsigned int)pontuacao,
+             (unsigned int)quantidade_questoes);
+}
