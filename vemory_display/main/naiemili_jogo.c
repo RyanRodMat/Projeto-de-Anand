@@ -73,13 +73,12 @@ if (opcao->caminho_foto == NULL ||
     return false; }
 
 if (opcao->resposta_correta) {
-return true; }
-    }
+return true; } }
  return false; }
 
 // Mostra a opcao na tela
-static void mostrar_opcao(const NaiemiliOpcao *opcao)
-{
+static void mostrar_opcao(const NaiemiliOpcao *opcao) {
+    
 if (opcao == NULL) {
 return; }
 tela_foto_opcoes(
@@ -152,7 +151,7 @@ for (size_t i = 0; i < quantidade_questoes; i++) {
 ESP_LOGI(tag, "Pergunta %u de %u",
         (unsigned int)(i + 1),
         (unsigned int) quantidade_questoes);
-bool resultado = jogar_pergunta(&questoes[i]);
+         bool resultado = jogar_pergunta(&questoes[i]);
 
 if (!resultado) {
     ESP_LOGE(tag, "Erro na pergunta %u",
