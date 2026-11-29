@@ -4,19 +4,18 @@
 #include <stddef.h>
 
 typedef struct {
-const char *foto;
+const char *caminho_foto;
 const char *nome;
 const char *pergunta;
-bool correta; }
-Opcao;
+bool resposta_correta;} 
+NaiemiliOpcao;
 
 typedef struct {
-const Opcao *opcoes;
-size_t quantidade;
-} Pergunta;
+const NaiemiliOpcao *opcoes;
+size_t quantidade_opcoes;} 
+NaiemiliQuestao;
 
-void naie_jogo_iniciar(
-const Pergunta *perguntas,
-size_t quantidade_perguntas
-); 
+void naiemili_jogo_iniciar(
+const NaiemiliQuestao *questoes,
+size_t quantidade_questoes);
 #endif
