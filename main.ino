@@ -9,6 +9,7 @@ pois nós vamos usar outra IDE na hora de fazer o upload do código pro esp32.*/
 /*O que meu código faz é basicamente criar um acess point com o esp,
 fazendo com que o celular possa se conectar com o microcontrolador e enviar as imagens */
 
+//senha e nome do AP
 const char* ssid = "Vmemory-Wifi";
 const char* senha = "12345678";
 
