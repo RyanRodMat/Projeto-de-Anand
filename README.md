@@ -1,4 +1,4 @@
-# NOME LEGAL DO PROJETO
+# VEMEMORY.
 
 ## Grupo: Ryan Rodrigues, Letícia Barbosa, Naiemili Nascimento, Matheus Gouveia.
 
