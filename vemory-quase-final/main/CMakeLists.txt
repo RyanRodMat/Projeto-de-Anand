@@ -1,0 +1,15 @@
+idf_component_register(
+    SRCS "main.c"
+         "botoes.c"
+         "toque.c"
+         "dados.c"
+         "display.c"
+         "jogo.c"
+         "leds.c"
+         "sdcard.c"
+         "som.c"
+         "telas.c"
+         "web.c"
+    INCLUDE_DIRS "."
+    EMBED_FILES "index.html"
+)
